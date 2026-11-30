@@ -884,7 +884,7 @@ class EventController extends Controller
                 'phone' => $validated['phone'] ?? null,
                 'origin_province' => $validated['origin'],
                 'origin_dojo' => $validated['dojo'] ?? null,
-                'dan_rank' => ! empty($validated['dan_level']) ? "{$validated['dan_level']}-DAN" : null,
+                'dan_rank' => Participant::normalizeRank($validated['dan_level'] ?? null),
                 'user_id' => $matchingUser?->id,
             ]);
 
@@ -1093,6 +1093,7 @@ class EventController extends Controller
                     'name' => $eventParticipant->participant?->name ?? 'Peserta',
                     'kenshi_id' => $eventParticipant->participant?->kenshi_id ?? '-',
                     'dan_roman' => $eventParticipant->participant?->dan_roman ?? '-',
+                    'rank_label' => $eventParticipant->participant?->rank_label,
                     'origin' => $eventParticipant->participant?->origin ?? '-',
                     'dojo' => $eventParticipant->participant?->dojo ?? '-',
                     'track_name' => $eventParticipant->track?->name ?? $eventParticipant->track_code,
@@ -1125,6 +1126,7 @@ class EventController extends Controller
                 'name' => $ep->participant?->name ?? 'Peserta',
                 'kenshi_id' => $ep->participant?->kenshi_id ?? '-',
                 'dan_roman' => $ep->participant?->dan_roman ?? '-',
+                'rank_label' => $ep->participant?->rank_label,
                 'origin' => $ep->participant?->origin ?? '-',
                 'dojo' => $ep->participant?->dojo ?? '-',
                 'track_name' => $ep->track?->name ?? $ep->track_code,

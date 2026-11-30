@@ -81,7 +81,7 @@ export default function RegistrationIdentitySection() {
 
                     <div>
                         <label className="block text-xs font-semibold text-[#112743]">
-                            Tingkatan DAN <span className="text-rose-500">*</span>
+                            Tingkatan (KYU / DAN) <span className="text-rose-500">*</span>
                         </label>
                         <input
                             type="text"
@@ -96,7 +96,7 @@ export default function RegistrationIdentitySection() {
                                     });
                                 }
                             }}
-                            placeholder="Contoh: 3 DAN"
+                            placeholder="Contoh: KYU 7 atau III-DAN"
                             className={`mt-1 block w-full rounded-md border ${allErrors.dan_level ? 'border-rose-400 focus:border-rose-500 bg-rose-50/20' : 'border-[#DCE7F3] focus:border-[#0B63CE]'} px-3 py-2 text-xs text-[#112743] focus:outline-none`}
                             required
                         />

@@ -959,8 +959,10 @@ class EventDocumentGenerator
         $danRoman = $this->danRoman($participant?->dan_rank);
         if ($danRoman) {
             $overlays[] = $this->text($danRoman, $dataX, 980, $fieldSize, true, $dark);
-            $danWidth = $this->textWidth($danRoman, $fieldSize, true);
-            $overlays[] = $this->text('- DAN', $dataX + $danWidth + 30, 980, $fieldSize, false, $dark);
+            if (! str_starts_with(strtoupper($danRoman), 'KYU')) {
+                $danWidth = $this->textWidth($danRoman, $fieldSize, true);
+                $overlays[] = $this->text('- DAN', $dataX + $danWidth + 30, 980, $fieldSize, false, $dark);
+            }
         }
 
         if ($participant?->kenshi_id_number) {

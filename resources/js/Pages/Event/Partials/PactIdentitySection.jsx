@@ -73,13 +73,13 @@ export default function PactIdentitySection() {
 
                     <div>
                         <label className="block text-xs font-semibold text-[#0E2747]">
-                            Tingkatan DAN <span className="text-rose-500">*</span>
+                            Tingkatan (KYU / DAN) <span className="text-rose-500">*</span>
                         </label>
                         <input
                             type="text"
                             value={data.dan_level}
                             onChange={(e) => setData('dan_level', e.target.value)}
-                            placeholder="Contoh: III (Tiga) DAN"
+                            placeholder="Contoh: KYU 7 atau III (Tiga) DAN"
                             className="mt-1 block w-full rounded-lg border border-[#DCE7F3] bg-white px-3 py-2 text-xs text-[#0E2747] focus:border-[#0B63CE] focus:ring-1 focus:ring-[#0B63CE]"
                             required
                         />

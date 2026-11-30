@@ -5,6 +5,7 @@ import Input from '../../../../Components/ui/Input';
 import TableSurface from '../../../../Components/admin/TableSurface';
 import { Users, Edit3, Plus, Trash2, ChevronLeft, ChevronRight, Search, Filter, Check, X, RotateCcw, FileSpreadsheet, CreditCard } from 'lucide-react';
 import { useEventShow } from './EventShowContext';
+import { formatRankLabel } from '../../../../Utils/kenshiRanks';
 
 export default function EventParticipantsTab() {
     const {
@@ -228,7 +229,7 @@ export default function EventParticipantsTab() {
                             <tr className="border-b border-[#DCE7F3] bg-slate-50 text-[#0E2747] font-semibold text-[11px] uppercase tracking-wider">
                                 <th className="px-4 py-3">Nama Kenshi</th>
                                 <th className="px-4 py-3">Jalur & Rotasi</th>
-                                <th className="px-4 py-3">DAN & Asal Dojo</th>
+                                <th className="px-4 py-3">Tingkatan & Asal Dojo</th>
                                 <th className="px-4 py-3">Status Check-in</th>
                                 <th className="px-4 py-3">Administrasi</th>
                                 <th className="px-4 py-3">Nilai Teori</th>
@@ -278,7 +279,7 @@ export default function EventParticipantsTab() {
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 whitespace-nowrap">
-                                            <div className="font-medium text-[#112743]">{p.dan_roman}</div>
+                                            <div className="font-medium text-[#112743]">{formatRankLabel(p)}</div>
                                             <div className="text-[10px] text-[#6B7C93]">{p.origin}</div>
                                         </td>
                                         <td className="px-4 py-3 whitespace-nowrap">

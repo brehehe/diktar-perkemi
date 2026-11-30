@@ -12,6 +12,7 @@ use App\Models\Participant;
 use App\Models\ParticipantTrack;
 use App\Models\User;
 use App\Services\ParticipantPhotoService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,52 +39,7 @@ class ParticipantController extends Controller
             ])
             ->withCount('eventParticipants');
 
-        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-
-        if ($request->filled('q')) {
-            $search = trim((string) $request->input('q'));
-            $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('name', $likeOp, "%{$search}%")
-                    ->orWhere('kenshi_id_number', $likeOp, "%{$search}%")
-                    ->orWhere('email', $likeOp, "%{$search}%")
-                    ->orWhere('origin_province', $likeOp, "%{$search}%")
-                    ->orWhere('origin_city', $likeOp, "%{$search}%")
-                    ->orWhere('origin_dojo', $likeOp, "%{$search}%");
-            });
-        }
-
-        if ($request->filled('dan_level')) {
-            $danVal = (int) $request->input('dan_level');
-            $danMap = [1 => 'I-DAN', 2 => 'II-DAN', 3 => 'III-DAN', 4 => 'IV-DAN', 5 => 'V-DAN', 6 => 'VI-DAN', 7 => 'VII-DAN', 8 => 'VIII-DAN'];
-            $targetDan = $danMap[$danVal] ?? "{$danVal}-DAN";
-            $query->where('dan_rank', $likeOp, "%{$targetDan}%");
-        }
-
-        if ($request->filled('origin')) {
-            $originSearch = trim((string) $request->input('origin'));
-            $query->where(function ($oq) use ($originSearch, $likeOp) {
-                $oq->where('origin_province', $likeOp, "%{$originSearch}%")
-                    ->orWhere('origin_city', $likeOp, "%{$originSearch}%")
-                    ->orWhere('origin_dojo', $likeOp, "%{$originSearch}%");
-            });
-        }
-
-        if ($request->filled('track_id')) {
-            $trackId = (int) $request->input('track_id');
-            $trackCode = ParticipantTrack::find($trackId)?->code;
-            if ($trackCode) {
-                $query->whereHas('eventParticipants', fn ($epq) => $epq->where('track_code', $trackCode));
-            }
-        }
-
-        if ($request->filled('scope') && $request->input('scope') !== 'all') {
-            $scope = $request->input('scope');
-            if ($scope === 'master') {
-                $query->whereNull('event_id');
-            } elseif (is_numeric($scope)) {
-                $query->where('event_id', (int) $scope);
-            }
-        }
+        $this->applyParticipantFilters($query, $request);
 
         $participants = $query->orderBy('name')->paginate(10)->withQueryString()->through(function (Participant $p) {
             $currentEp = $p->event_id ? $p->eventParticipants->firstWhere('event_id', $p->event_id) : $p->latestEventParticipant;
@@ -112,8 +68,12 @@ class ParticipantController extends Controller
                 'kenshi_id' => $p->kenshi_id,
                 'phone' => $p->phone,
                 'photo_url' => $p->photo_url,
+                'dan_rank' => $p->dan_rank,
                 'dan_level' => $p->dan_level,
                 'dan_roman' => $p->dan_roman,
+                'rank_label' => $p->rank_label,
+                'is_kyu' => $p->isKyuRank(),
+                'is_yudansha' => $p->isYudansha(),
                 'origin' => $p->origin,
                 'dojo' => $p->dojo,
                 'notes' => $p->notes,
@@ -136,14 +96,16 @@ class ParticipantController extends Controller
         });
 
         $participantStats = Participant::query()->selectRaw(
-            'COUNT(*) as total_participants,
+            "COUNT(*) as total_participants,
              SUM(CASE WHEN user_id IS NOT NULL THEN 1 ELSE 0 END) as linked_accounts,
-             SUM(CASE WHEN dan_rank IS NOT NULL THEN 1 ELSE 0 END) as yudansha_count',
+             SUM(CASE WHEN dan_rank IS NOT NULL AND UPPER(dan_rank) NOT LIKE '%KYU%' THEN 1 ELSE 0 END) as yudansha_count,
+             SUM(CASE WHEN dan_rank IS NOT NULL AND UPPER(dan_rank) LIKE '%KYU%' THEN 1 ELSE 0 END) as kyusha_count",
         )->firstOrFail();
         $stats = [
             'total_participants' => (int) $participantStats->total_participants,
             'linked_accounts' => (int) $participantStats->linked_accounts,
             'yudansha_count' => (int) $participantStats->yudansha_count,
+            'kyusha_count' => (int) $participantStats->kyusha_count,
             'total_enrollments' => EventParticipant::count(),
         ];
 
@@ -246,8 +208,12 @@ class ParticipantController extends Controller
                 'photo_url' => $participant->photo_url,
                 'origin' => $participant->origin,
                 'dojo' => $participant->dojo,
+                'dan_rank' => $participant->dan_rank,
                 'dan_level' => $participant->dan_level,
                 'dan_roman' => $participant->dan_roman,
+                'rank_label' => $participant->rank_label,
+                'is_kyu' => $participant->isKyuRank(),
+                'is_yudansha' => $participant->isYudansha(),
                 'documents' => $participant->documents ?? [],
                 'notes' => $participant->notes,
                 'admin_notes' => $participant->admin_notes,
@@ -413,7 +379,8 @@ class ParticipantController extends Controller
         return response()->streamDownload(function (): void {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['kenshi_id', 'name', 'email', 'phone', 'dan_level', 'origin', 'dojo', 'track_code', 'admin_notes']);
-            fputcsv($out, ['KNS-001234', 'Kenshi Pratama', 'kenshi.pratama@example.com', '08123456789', '2', 'DKI Jakarta', 'Dojo Cempaka Putih', 'PD', 'Peserta Pelatih Daerah']);
+            fputcsv($out, ['KNS-001234', 'Kenshi Pratama', 'kenshi.pratama@example.com', '08123456789', 'II-DAN', 'DKI Jakarta', 'Dojo Cempaka Putih', 'PD', 'Peserta Pelatih Daerah']);
+            fputcsv($out, ['26.2.13.01.001', 'Kenshi Muda', 'kenshi.muda@example.com', '08129876543', 'KYU 7', 'Jawa Timur / Kota Surabaya', 'Dojo Ketabang', 'KYU-6', 'Peserta UKT Kyu']);
             fclose($out);
         }, 'format-peserta.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -454,8 +421,7 @@ class ParticipantController extends Controller
                         continue;
                     }
 
-                    $danLevel = ! empty($row['dan_level']) ? (int) $row['dan_level'] : null;
-                    $danRank = $danLevel ? "{$danLevel}-DAN" : null;
+                    $danRank = Participant::normalizeRank($row['dan_level'] ?? ($row['dan_rank'] ?? null));
 
                     $user = User::where('email', $row['email'])
                         ->where('role', 'Peserta')
@@ -512,46 +478,20 @@ class ParticipantController extends Controller
     {
         $query = Participant::query()->with(['event:id,title', 'latestEventParticipant.track']);
 
-        if ($request->filled('q')) {
-            $search = trim((string) $request->input('q'));
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('kenshi_id_number', 'ilike', "%{$search}%")
-                    ->orWhere('email', 'ilike', "%{$search}%")
-                    ->orWhere('origin_province', 'ilike', "%{$search}%")
-                    ->orWhere('origin_city', 'ilike', "%{$search}%")
-                    ->orWhere('origin_dojo', 'ilike', "%{$search}%");
-            });
-        }
-        if ($request->filled('origin')) {
-            $originSearch = trim((string) $request->input('origin'));
-            $query->where(function ($oq) use ($originSearch) {
-                $oq->where('origin_province', 'ilike', "%{$originSearch}%")
-                    ->orWhere('origin_city', 'ilike', "%{$originSearch}%")
-                    ->orWhere('origin_dojo', 'ilike', "%{$originSearch}%");
-            });
-        }
-        if ($request->filled('scope') && $request->input('scope') !== 'all') {
-            $scope = $request->input('scope');
-            if ($scope === 'master') {
-                $query->whereNull('event_id');
-            } elseif (is_numeric($scope)) {
-                $query->where('event_id', (int) $scope);
-            }
-        }
+        $this->applyParticipantFilters($query, $request);
 
         $participants = $query->orderBy('name')->get();
 
         return response()->streamDownload(function () use ($participants): void {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['No Kenshi', 'Nama Lengkap', 'Email', 'No Telepon', 'Tingkatan DAN', 'Asal Daerah', 'Dojo', 'Cakupan', 'Jalur Terakhir']);
+            fputcsv($out, ['No Kenshi', 'Nama Lengkap', 'Email', 'No Telepon', 'Tingkatan', 'Asal Daerah', 'Dojo', 'Cakupan', 'Jalur Terakhir']);
             foreach ($participants as $p) {
                 fputcsv($out, [
                     $p->kenshi_id ?? '-',
                     $p->name,
                     $p->email,
                     $p->phone ?? '-',
-                    $p->dan_roman ?? '-',
+                    $p->rank_label ?? '-',
                     $p->origin ?? '-',
                     $p->dojo ?? '-',
                     $p->event ? "Event: {$p->event->title}" : 'Master Diktar (Lintas Event)',
@@ -562,6 +502,56 @@ class ParticipantController extends Controller
         }, 'master-peserta-'.date('Ymd-His').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /**
+     * Apply shared search, rank, origin, track, and scope filters to a Participant query.
+     */
+    private function applyParticipantFilters(Builder $query, Request $request): void
+    {
+        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+
+        if ($request->filled('q')) {
+            $search = trim((string) $request->input('q'));
+            $query->where(function (Builder $q) use ($search, $likeOp): void {
+                $q->where('name', $likeOp, "%{$search}%")
+                    ->orWhere('kenshi_id_number', $likeOp, "%{$search}%")
+                    ->orWhere('email', $likeOp, "%{$search}%")
+                    ->orWhere('origin_province', $likeOp, "%{$search}%")
+                    ->orWhere('origin_city', $likeOp, "%{$search}%")
+                    ->orWhere('origin_dojo', $likeOp, "%{$search}%");
+            });
+        }
+
+        if ($request->filled('dan_level')) {
+            $query->withRankFilter((string) $request->input('dan_level'), $likeOp);
+        }
+
+        if ($request->filled('origin')) {
+            $originSearch = trim((string) $request->input('origin'));
+            $query->where(function (Builder $oq) use ($originSearch, $likeOp): void {
+                $oq->where('origin_province', $likeOp, "%{$originSearch}%")
+                    ->orWhere('origin_city', $likeOp, "%{$originSearch}%")
+                    ->orWhere('origin_dojo', $likeOp, "%{$originSearch}%");
+            });
+        }
+
+        if ($request->filled('track_id')) {
+            $trackId = (int) $request->input('track_id');
+            $trackCode = ParticipantTrack::find($trackId)?->code;
+            if ($trackCode) {
+                $query->whereHas('eventParticipants', fn (Builder $epq) => $epq->where('track_code', $trackCode));
+            }
+        }
+
+        if ($request->filled('scope') && $request->input('scope') !== 'all') {
+            $scope = $request->input('scope');
+            if ($scope === 'master') {
+                $query->whereNull('event_id');
+            } elseif (is_numeric($scope)) {
+                $query->where('event_id', (int) $scope);
+            }
+        }
     }
 
     /**
@@ -578,7 +568,7 @@ class ParticipantController extends Controller
             'phone' => $validated['phone'] ?? null,
             'origin_province' => $validated['origin'],
             'origin_dojo' => $validated['dojo'] ?? null,
-            'dan_rank' => ! empty($validated['dan_level']) ? "{$validated['dan_level']}-DAN" : null,
+            'dan_rank' => Participant::normalizeRank($validated['dan_level'] ?? null),
             'notes' => $validated['admin_notes'] ?? null,
         ];
     }

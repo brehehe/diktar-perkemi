@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import { normalizeRankInput } from '../../Utils/kenshiRanks';
 import {
     BookOpen,
     Calendar,
@@ -109,7 +110,7 @@ export default function LearningRoom({
         phone: participant?.phone || '',
         origin: participant?.origin || participant?.origin_province || '',
         dojo: participant?.dojo || participant?.origin_dojo || '',
-        dan_level: participant?.dan_level || (participant?.dan_rank ? parseInt(participant.dan_rank) : 1),
+        dan_level: normalizeRankInput(participant),
         birth_place: participant?.birth_place || '',
         birth_date: participant?.birth_date || '',
         gender: participant?.gender || 'Laki-laki',
@@ -131,7 +132,7 @@ export default function LearningRoom({
                 phone: participant.phone || prev.phone,
                 origin: participant.origin || participant.origin_province || prev.origin,
                 dojo: participant.dojo || participant.origin_dojo || prev.dojo,
-                dan_level: participant.dan_level || prev.dan_level,
+                dan_level: normalizeRankInput(participant) || prev.dan_level,
                 birth_place: participant.birth_place || prev.birth_place,
                 birth_date: participant.birth_date || prev.birth_date,
                 gender: participant.gender || prev.gender,

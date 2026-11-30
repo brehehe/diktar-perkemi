@@ -14,6 +14,7 @@ import {
     Layers,
     CheckCircle2,
 } from 'lucide-react';
+import { formatRankLabel } from '../../Utils/kenshiRanks';
 
 export default function Welcome({ event, participant }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -138,7 +139,7 @@ export default function Welcome({ event, participant }) {
                                         {participant.name}
                                     </h1>
                                     <p className="text-[11px] text-[#6B7C93] font-medium">
-                                        DAN {participant.dan_roman} • {participant.origin} ({participant.dojo})
+                                        {formatRankLabel(participant)} • {participant.origin} ({participant.dojo})
                                     </p>
                                 </motion.div>
 

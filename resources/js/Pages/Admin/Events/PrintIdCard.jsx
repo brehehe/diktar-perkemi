@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link } from '@inertiajs/react';
 import { Printer, ArrowLeft, Shield, QrCode } from 'lucide-react';
 import Button from '../../../Components/ui/Button';
+import { formatRankLabel } from '../../../Utils/kenshiRanks';
 
 const LOGO_WSKO = '/images/setup/ChatGPT Image 21 Sep 2026, 10.38.25.png';
 const LOGO_PERKEMI = '/images/setup/ChatGPT Image 21 Sep 2026, 10.38.27.png';
@@ -182,10 +183,10 @@ export default function PrintIdCard({ event, cards = [], single = false }) {
                                         )}
                                     </div>
 
-                                    {/* DAN Badge Tag */}
-                                    {card.dan_roman && (
+                                    {/* Rank Badge Tag */}
+                                    {formatRankLabel(card) !== '-' && (
                                         <div className="absolute -bottom-2 -right-2 bg-[#0E2747] text-amber-300 font-extrabold text-[7.5pt] px-2 py-0.5 rounded-md shadow-xs border border-white">
-                                            DAN {card.dan_roman}
+                                            {formatRankLabel(card)}
                                         </div>
                                     )}
                                 </div>

@@ -386,7 +386,9 @@ export default function useEventShowState({
                 const matchKenshiId = (p.kenshi_id || '').toLowerCase().includes(q);
                 const matchOrigin = (p.origin || '').toLowerCase().includes(q);
                 const matchTrack = (p.track_code || '').toLowerCase().includes(q) || (p.track_name || '').toLowerCase().includes(q);
-                const matchDan = (p.dan_roman || '').toLowerCase().includes(q);
+                const matchDan = (p.dan_roman || '').toLowerCase().includes(q)
+                    || (p.rank_label || '').toLowerCase().includes(q)
+                    || (p.dan_rank || '').toLowerCase().includes(q);
                 if (!matchName && !matchKenshiId && !matchOrigin && !matchTrack && !matchDan) {
                     return false;
                 }

@@ -8,6 +8,7 @@ import Select from '../../../../Components/ui/Select';
 import Textarea from '../../../../Components/ui/Textarea';
 import AlertDialog from '../../../../Components/ui/AlertDialog';
 import FileInput from '../../../../Components/ui/FileInput';
+import { DAN_RANK_OPTIONS, KYU_RANK_OPTIONS } from '../../../../Utils/kenshiRanks';
 
 export default function ParticipantDialogs({
     availableTracks,
@@ -158,17 +159,26 @@ export default function ParticipantDialogs({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <FormField label="Tingkat DAN Saat Ini">
+                        <FormField label="Tingkatan Saat Ini (KYU / DAN)" error={form.errors.dan_level}>
                             <Select
-                                value={form.data.dan_level}
-                                onChange={(e) => form.setData('dan_level', parseInt(e.target.value) || 1)}
+                                value={form.data.dan_level || ''}
+                                placeholder="Pilih tingkatan (opsional)…"
+                                onChange={(e) => form.setData('dan_level', e.target.value)}
                             >
-                                <option value="1">I-DAN</option>
-                                <option value="2">II-DAN</option>
-                                <option value="3">III-DAN</option>
-                                <option value="4">IV-DAN</option>
-                                <option value="5">V-DAN</option>
-                                <option value="6">VI-DAN</option>
+                                <optgroup label="Tingkatan KYU (Kyu-sha)">
+                                    {KYU_RANK_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                                <optgroup label="Tingkatan DAN (Yudansha)">
+                                    {DAN_RANK_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </optgroup>
                             </Select>
                         </FormField>
 
@@ -248,16 +258,16 @@ export default function ParticipantDialogs({
                                 Format Peserta CSV
                             </span>
                             <a
-                                href="/admin/master/peserta/template"
+                                href="/admin/master/peserta/format-impor"
                                 className="font-semibold text-[#0B63CE] hover:underline flex items-center gap-1"
-                                download="template-peserta.csv"
+                                download="format-peserta.csv"
                             >
                                 <Download className="w-3.5 h-3.5" />
                                 Unduh template (.csv)
                             </a>
                         </div>
                         <p className="text-[#6B7C93] leading-relaxed">
-                            Format CSV mendukung kolom: <code>name, email, kenshi_id, phone, dan_level, origin, dojo, track_code</code>.
+                            Format CSV mendukung kolom: <code>name, email, kenshi_id, phone, dan_level, origin, dojo, track_code</code>. Kolom <code>dan_level</code> mendukung tingkatan KYU (mis. <code>KYU 7</code>, <code>KYU 8 (Pemula)</code>) maupun DAN (mis. <code>II-DAN</code> atau <code>2</code>).
                         </p>
                     </div>
 

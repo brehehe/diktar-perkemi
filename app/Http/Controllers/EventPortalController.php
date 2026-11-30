@@ -22,6 +22,7 @@ use App\Services\EventDocumentGenerator;
 use App\Services\EventLearningRoomService;
 use App\Services\ParticipantPhotoService;
 use App\Services\QrCodeService;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -311,6 +312,7 @@ class EventPortalController extends Controller
                 'event_participant_id' => $eventParticipant->id,
                 'name' => $participant->name,
                 'dan_roman' => $participant->dan_roman,
+                'rank_label' => $participant->rank_label,
                 'origin' => $participant->origin,
                 'dojo' => $participant->dojo,
                 'track_code' => $eventParticipant->track?->code ?? $eventParticipant->track_code,
@@ -1113,6 +1115,7 @@ class EventPortalController extends Controller
                     'name' => $ep->participant?->name ?? 'Peserta',
                     'kenshi_id' => $ep->participant?->kenshi_id ?? '-',
                     'dan_roman' => $ep->participant?->dan_roman ?? '-',
+                    'rank_label' => $ep->participant?->rank_label,
                     'origin' => $ep->participant?->origin ?? '-',
                     'dojo' => $ep->participant?->dojo ?? '-',
                     'track_name' => $ep->track?->name ?? $ep->track_code,
@@ -1155,7 +1158,14 @@ class EventPortalController extends Controller
             'phone' => ['nullable', 'string', 'max:50'],
             'origin' => ['nullable', 'string', 'max:255'],
             'dojo' => ['nullable', 'string', 'max:255'],
-            'dan_level' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'dan_level' => [
+                'nullable',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! Participant::isValidRankInput($value)) {
+                        $fail('Tingkatan harus berupa KYU 1–8 (atau KYU 8 Pemula) maupun I–VIII DAN.');
+                    }
+                },
+            ],
             'birth_place' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date'],
             'gender' => ['nullable', 'string', 'max:20'],
@@ -1191,8 +1201,7 @@ class EventPortalController extends Controller
         $participant->dojo = $validated['dojo'] ?? null;
         $participant->origin_dojo = $validated['dojo'] ?? null;
         if (! empty($validated['dan_level'])) {
-            $participant->dan_rank = "{$validated['dan_level']}-DAN";
-            $participant->dan_level = (int) $validated['dan_level'];
+            $participant->dan_rank = Participant::normalizeRank($validated['dan_level']);
         }
         $participant->birth_place = $validated['birth_place'] ?? null;
         $participant->birth_date = $validated['birth_date'] ?? null;

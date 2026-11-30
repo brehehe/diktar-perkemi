@@ -221,7 +221,7 @@ export default function RegistrationForm({
         if (isKenshi) {
             if (!data.target_level?.trim()) errs.target_level = 'Tingkatan target ujian (KYU / DAN) wajib dipilih.';
         } else {
-            if (!data.dan_level?.trim()) errs.dan_level = 'Tingkatan DAN wajib diisi.';
+            if (!data.dan_level?.trim()) errs.dan_level = 'Tingkatan (KYU / DAN) wajib diisi.';
             if (!data.emergency_phone?.trim()) errs.emergency_phone = 'Nomor kontak darurat wajib diisi demi keselamatan kegiatan.';
             if (!data.waiver_agreed) errs.waiver_agreed = 'Anda wajib mencentang persetujuan Surat Pernyataan dan Pembebasan sebelum menyimpan formulir.';
         }

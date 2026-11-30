@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,55 @@ use Illuminate\Support\Str;
 class Participant extends Model
 {
     use HasFactory, SoftDeletes;
+
+    /** @var array<int, string> */
+    public const KYU_RANKS = [
+        'KYU 8 (Pemula)',
+        'KYU 8',
+        'KYU 7',
+        'KYU 6',
+        'KYU 5',
+        'KYU 4',
+        'KYU 3',
+        'KYU 2',
+        'KYU 1',
+    ];
+
+    /** @var array<int, string> */
+    public const DAN_RANKS = [
+        'I-DAN',
+        'II-DAN',
+        'III-DAN',
+        'IV-DAN',
+        'V-DAN',
+        'VI-DAN',
+        'VII-DAN',
+        'VIII-DAN',
+    ];
+
+    /** @var array<int, string> */
+    private const ARABIC_TO_ROMAN_DAN = [
+        1 => 'I',
+        2 => 'II',
+        3 => 'III',
+        4 => 'IV',
+        5 => 'V',
+        6 => 'VI',
+        7 => 'VII',
+        8 => 'VIII',
+    ];
+
+    /** @var array<string, int> */
+    private const ROMAN_TO_ARABIC_DAN = [
+        'I' => 1,
+        'II' => 2,
+        'III' => 3,
+        'IV' => 4,
+        'V' => 5,
+        'VI' => 6,
+        'VII' => 7,
+        'VIII' => 8,
+    ];
 
     protected $fillable = [
         'event_id',
@@ -58,6 +108,7 @@ class Participant extends Model
         'admin_notes',
         'dan_level',
         'dan_roman',
+        'rank_label',
         'photo_url',
     ];
 
@@ -181,29 +232,172 @@ class Participant extends Model
         $this->attributes['notes'] = $value;
     }
 
+    /**
+     * Normalize any supported KYU or DAN rank input into canonical storage format.
+     */
+    public static function normalizeRank(int|string|null $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim((string) preg_replace('/\s+/', ' ', (string) $value));
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (ctype_digit($trimmed)) {
+            $num = (int) $trimmed;
+            if ($num < 1 || $num > 10) {
+                return null;
+            }
+
+            return isset(self::ARABIC_TO_ROMAN_DAN[$num])
+                ? self::ARABIC_TO_ROMAN_DAN[$num].'-DAN'
+                : "{$num}-DAN";
+        }
+
+        $upper = Str::upper($trimmed);
+
+        if (preg_match('/^KYU[-\s]?8\s*\(?PEMULA\)?$/', $upper)) {
+            return 'KYU 8 (Pemula)';
+        }
+
+        if (preg_match('/^KYU[-\s]?([1-8])$/', $upper, $matches) || preg_match('/^([1-8])[-\s]?KYU$/', $upper, $matches)) {
+            return 'KYU '.$matches[1];
+        }
+
+        if (
+            preg_match('/^(I|II|III|IV|V|VI|VII|VIII|10|[1-9])(?:\s*-\s*|\s+)DAN$/', $upper, $matches)
+            || preg_match('/^DAN(?:\s*-\s*|\s+)(I|II|III|IV|V|VI|VII|VIII|10|[1-9])$/', $upper, $matches)
+        ) {
+            $token = $matches[1];
+            if (ctype_digit($token)) {
+                $num = (int) $token;
+
+                return isset(self::ARABIC_TO_ROMAN_DAN[$num])
+                    ? self::ARABIC_TO_ROMAN_DAN[$num].'-DAN'
+                    : "{$num}-DAN";
+            }
+
+            return $token.'-DAN';
+        }
+
+        return null;
+    }
+
+    /**
+     * Determine whether the participant holds a KYU rank.
+     */
+    public function isKyuRank(): bool
+    {
+        return (bool) ($this->dan_rank && preg_match('/\bKYU\b/i', $this->dan_rank));
+    }
+
+    /**
+     * Determine whether the participant holds a DAN rank (Yudansha).
+     */
+    public function isYudansha(): bool
+    {
+        if (! $this->dan_rank || $this->isKyuRank()) {
+            return false;
+        }
+
+        return is_numeric(trim($this->dan_rank)) || (bool) preg_match('/\bDAN\b/i', $this->dan_rank);
+    }
+
+    /**
+     * Determine whether an incoming rank input is valid (or empty).
+     */
+    public static function isValidRankInput(mixed $value): bool
+    {
+        if ($value === null || $value === '') {
+            return true;
+        }
+
+        if (! is_int($value) && ! is_string($value)) {
+            return false;
+        }
+
+        return self::normalizeRank($value) !== null;
+    }
+
+    /**
+     * Filter participants by KYU or DAN rank filter value.
+     */
+    public function scopeWithRankFilter(Builder $query, string $filter, string $likeOp = 'like'): Builder
+    {
+        $trimmed = trim($filter);
+        if ($trimmed === '') {
+            return $query;
+        }
+
+        $upper = Str::upper($trimmed);
+
+        if ($upper === 'ALL_KYU') {
+            return $query->whereRaw("UPPER(dan_rank) LIKE '%KYU%'");
+        }
+
+        if ($upper === 'ALL_DAN') {
+            return $query->whereNotNull('dan_rank')
+                ->whereRaw("UPPER(dan_rank) NOT LIKE '%KYU%'");
+        }
+
+        $normalized = self::normalizeRank($trimmed);
+        if ($normalized === null) {
+            return $query->where('dan_rank', $likeOp, "%{$trimmed}%");
+        }
+
+        if (Str::startsWith($normalized, 'KYU')) {
+            return $query->whereRaw('UPPER(dan_rank) = ?', [Str::upper($normalized)]);
+        }
+
+        $roman = str_replace('-DAN', '', $normalized);
+        $arabic = self::ROMAN_TO_ARABIC_DAN[$roman] ?? $roman;
+        $variants = array_values(array_unique([
+            $normalized,
+            "{$roman} DAN",
+            "{$arabic}-DAN",
+            "{$arabic} DAN",
+            (string) $arabic,
+        ]));
+
+        return $query->where(function (Builder $q) use ($variants): void {
+            foreach ($variants as $idx => $variant) {
+                if ($idx === 0) {
+                    $q->whereRaw('UPPER(dan_rank) = ?', [Str::upper($variant)]);
+                } else {
+                    $q->orWhereRaw('UPPER(dan_rank) = ?', [Str::upper($variant)]);
+                }
+            }
+        });
+    }
+
     public function getDanLevelAttribute(): ?int
     {
-        if (! $this->dan_rank) {
+        if (! $this->dan_rank || $this->isKyuRank()) {
             return null;
         }
         if (is_numeric($this->dan_rank)) {
             return (int) $this->dan_rank;
         }
-        $map = ['I' => 1, 'II' => 2, 'III' => 3, 'IV' => 4, 'V' => 5, 'VI' => 6, 'VII' => 7, 'VIII' => 8];
-        $clean = explode('-', $this->dan_rank)[0];
 
-        return $map[$clean] ?? (int) filter_var($this->dan_rank, FILTER_SANITIZE_NUMBER_INT) ?: null;
+        $clean = strtoupper(trim((string) preg_replace('/(?:\s*-\s*|\s+)DAN$/iu', '', trim($this->dan_rank))));
+
+        return self::ROMAN_TO_ARABIC_DAN[$clean] ?? ((int) filter_var($clean, FILTER_SANITIZE_NUMBER_INT) ?: null);
     }
 
-    public function setDanLevelAttribute($value): void
+    public function setDanLevelAttribute(int|string|null $value): void
     {
-        if (empty($value)) {
-            $this->attributes['dan_rank'] = null;
+        $normalized = self::normalizeRank($value);
+        if ($normalized !== null) {
+            $this->attributes['dan_rank'] = $normalized;
 
             return;
         }
-        $map = [1 => 'I-DAN', 2 => 'II-DAN', 3 => 'III-DAN', 4 => 'IV-DAN', 5 => 'V-DAN', 6 => 'VI-DAN', 7 => 'VII-DAN', 8 => 'VIII-DAN'];
-        $this->attributes['dan_rank'] = is_numeric($value) ? ($map[(int) $value] ?? "{$value}-DAN") : $value;
+
+        $trimmed = trim((string) $value);
+        $this->attributes['dan_rank'] = $trimmed === '' ? null : $trimmed;
     }
 
     public function getDanRomanAttribute(): ?string
@@ -225,6 +419,21 @@ class Participant extends Model
         ];
 
         return $arabicToRoman[$cleaned] ?? $cleaned;
+    }
+
+    public function getRankLabelAttribute(): ?string
+    {
+        if (! $this->dan_rank) {
+            return null;
+        }
+
+        if ($this->isKyuRank()) {
+            return self::normalizeRank($this->dan_rank) ?? trim($this->dan_rank);
+        }
+
+        $roman = $this->dan_roman;
+
+        return $roman ? "DAN {$roman}" : trim($this->dan_rank);
     }
 
     public function getPhotoUrlAttribute(): ?string

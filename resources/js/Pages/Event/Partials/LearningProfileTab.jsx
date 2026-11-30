@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import Button from '../../../Components/ui/Button';
 import { Calendar, MapPin, Award, CheckCircle2, FileText, Camera, Shield, Loader2, CreditCard, User, Upload, Trash2, Printer, Info, Save } from 'lucide-react';
 import { useLearningRoom } from './LearningRoomContext';
+import { DAN_RANK_OPTIONS, KYU_RANK_OPTIONS } from '../../../Utils/kenshiRanks';
 
 export default function LearningProfileTab() {
     const {
@@ -289,7 +290,7 @@ export default function LearningProfileTab() {
                             <div>
                                 <div className="flex items-center justify-between mb-1">
                                     <label className="block font-bold text-[#0E2747]">
-                                        Tingkatan DAN Saat Ini
+                                        Tingkatan Saat Ini
                                     </label>
                                     <span className="text-[10px] text-[#6B7C93] font-medium bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
                                         Resmi Terdata
@@ -297,20 +298,23 @@ export default function LearningProfileTab() {
                                 </div>
                                 <select
                                     disabled
-                                    value={profileForm.data.dan_level}
+                                    value={profileForm.data.dan_level || ''}
                                     className="w-full px-3 py-2 rounded-lg border border-[#DCE7F3] bg-slate-100 text-slate-500 cursor-not-allowed text-xs focus:outline-none"
                                 >
-                                    <option value={1}>I DAN (Sho-Dan)</option>
-                                    <option value={2}>II DAN (Ni-Dan)</option>
-                                    <option value={3}>III DAN (San-Dan)</option>
-                                    <option value={4}>IV DAN (Yon-Dan)</option>
-                                    <option value={5}>V DAN (Go-Dan)</option>
-                                    <option value={6}>VI DAN (Roku-Dan)</option>
-                                    <option value={7}>VII DAN (Nana-Dan)</option>
-                                    <option value={8}>VIII DAN (Hachi-Dan)</option>
+                                    <option value="">Belum ditetapkan</option>
+                                    <optgroup label="Tingkatan KYU (Kyu-sha)">
+                                        {KYU_RANK_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        ))}
+                                    </optgroup>
+                                    <optgroup label="Tingkatan DAN (Yudansha)">
+                                        {DAN_RANK_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        ))}
+                                    </optgroup>
                                 </select>
                                 <p className="text-[10px] text-[#6B7C93] mt-1">
-                                    Tingkatan DAN ditetapkan oleh PB PERKEMI dan tidak dapat diubah mandiri.
+                                    Tingkatan ditetapkan oleh PB PERKEMI dan tidak dapat diubah mandiri.
                                 </p>
                             </div>
 

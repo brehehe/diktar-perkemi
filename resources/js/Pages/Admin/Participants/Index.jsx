@@ -11,6 +11,7 @@ import TableToolbar from '../../../Components/admin/TableToolbar';
 import ParticipantDialogs from './Partials/ParticipantDialogs';
 import { GraduationCap, Plus, Edit3, Trash2, Award, Calendar, ChevronRight, UserCheck, CheckCircle, Upload, Download } from 'lucide-react';
 import { useIsProdas } from '../../../Utils/isProdas';
+import { ALL_RANK_FILTER_OPTIONS, formatRankLabel, isKyuRank, normalizeRankInput } from '../../../Utils/kenshiRanks';
 
 export default function Index({ participants, filters = {}, stats = {}, availableTracks = [], events = [] }) {
     const isProdas = useIsProdas();
@@ -44,12 +45,23 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
         phone: '',
         origin: '',
         dojo: '',
-        dan_level: 2,
+        dan_level: '',
         admin_notes: '',
         event_id: '',
         photo: null,
         remove_photo: false,
     });
+
+    const buildExportUrl = () => {
+        const params = new URLSearchParams();
+        if (search) params.set('q', search);
+        if (selectedDan) params.set('dan_level', selectedDan);
+        if (selectedOrigin) params.set('origin', selectedOrigin);
+        if (selectedTrack) params.set('track_id', selectedTrack);
+        if (selectedScope) params.set('scope', selectedScope);
+        const qs = params.toString();
+        return `/admin/master/peserta/ekspor${qs ? `?${qs}` : ''}`;
+    };
 
     const applyFilters = (customParams = {}) => {
         const params = {
@@ -95,7 +107,7 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
             phone: '',
             origin: '',
             dojo: '',
-            dan_level: 2,
+            dan_level: '',
             admin_notes: '',
             event_id: '',
             photo: null,
@@ -114,7 +126,7 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
             phone: p.phone || '',
             origin: p.origin || '',
             dojo: p.dojo || '',
-            dan_level: p.dan_level || 2,
+            dan_level: normalizeRankInput(p),
             admin_notes: p.admin_notes || '',
             event_id: p.event_id ? String(p.event_id) : '',
             photo: null,
@@ -211,12 +223,25 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
             ),
         },
         {
-            header: 'Tingkat DAN',
-            cell: (row) => (
-                <span className="font-mono font-bold text-xs text-[#0B63CE] bg-[#EAF5FF] px-2 py-0.5 rounded">
-                    DAN {row.dan_roman || '-'}
-                </span>
-            ),
+            header: 'Tingkatan',
+            cell: (row) => {
+                const label = formatRankLabel(row);
+                if (label === '-') {
+                    return <span className="text-xs text-[#6B7C93]">-</span>;
+                }
+                const kyu = isKyuRank(row);
+                return (
+                    <span
+                        className={`inline-flex items-center font-mono font-bold text-xs px-2 py-0.5 rounded whitespace-nowrap ${
+                            kyu
+                                ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
+                                : 'text-[#0B63CE] bg-[#EAF5FF]'
+                        }`}
+                    >
+                        {label}
+                    </span>
+                );
+            },
         },
         {
             header: 'Asal Dojo & Daerah',
@@ -330,7 +355,9 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
             <div className="space-y-6">
                 <PageHeader
                     title="Master Peserta Kenshi Penataran"
-                    description="Kelola basis data induk kenshi PERKEMI, riwayat kualifikasi DAN, sinkronisasi akun pengguna, dan riwayat penataran."
+                    description={isProdas
+                        ? 'Kelola basis data induk kenshi PERKEMI (tingkat KYU & DAN), riwayat kualifikasi, sinkronisasi akun pengguna, dan riwayat Gashuku & UKT.'
+                        : 'Kelola basis data induk kenshi PERKEMI (tingkat KYU & DAN), riwayat kualifikasi, sinkronisasi akun pengguna, dan riwayat penataran.'}
                     breadcrumbs={[
                         { label: 'Event', href: '/admin/event' },
                         { label: 'Peserta' },
@@ -338,16 +365,16 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
                     action={
                         <div className="flex flex-wrap items-center gap-2">
                             <a
-                                href={`/admin/master/peserta/ekspor${selectedScope ? `?scope=${selectedScope}` : ''}`}
+                                href={buildExportUrl()}
                                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#DCE7F3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0E2747] shadow-2xs hover:bg-[#F8FBFF] hover:border-[#0B63CE]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
                             >
                                 <Download className="w-3.5 h-3.5 text-[#0B63CE]" />
                                 <span>Ekspor CSV</span>
                             </a>
                             <a
-                                href="/admin/master/peserta/template"
+                                href="/admin/master/peserta/format-impor"
                                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#DCE7F3] bg-white px-3 py-1.5 text-xs font-semibold text-[#0E2747] shadow-2xs hover:bg-[#F8FBFF] hover:border-[#0B63CE]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B63CE]"
-                                download="template-peserta.csv"
+                                download="format-peserta.csv"
                             >
                                 <Download className="w-3.5 h-3.5 text-[#0B63CE]" />
                                 <span>Format CSV</span>
@@ -378,7 +405,9 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
 
                 <StatGrid items={[
                     { key: 'total', label: 'Total Kenshi Terdaftar', value: stats.total_participants || 0, description: 'Peserta pada basis data induk', icon: GraduationCap, tone: 'blue' },
-                    { key: 'yudansha', label: 'Yudansha (Pemegang DAN)', value: stats.yudansha_count || 0, description: 'Kenshi dengan tingkat DAN', icon: Award, tone: 'navy' },
+                    isProdas
+                        ? { key: 'kyusha', label: 'Kenshi Tingkat KYU', value: stats.kyusha_count || 0, description: `${stats.yudansha_count || 0} kenshi pemegang DAN`, icon: Award, tone: 'navy' }
+                        : { key: 'yudansha', label: 'Yudansha (Pemegang DAN)', value: stats.yudansha_count || 0, description: `Kenshi DAN (${stats.kyusha_count || 0} tingkat KYU)`, icon: Award, tone: 'navy' },
                     { key: 'linked', label: 'Akun Portal Terhubung', value: stats.linked_accounts || 0, description: 'Peserta yang memiliki akun', icon: UserCheck, tone: 'green' },
                     { key: 'enrollments', label: 'Total Keikutsertaan Event', value: stats.total_enrollments || 0, description: 'Akumulasi pendaftaran event', icon: Calendar, tone: 'orange' },
                 ]} />
@@ -416,17 +445,10 @@ export default function Index({ participants, filters = {}, stats = {}, availabl
                                 setSelectedDan(value);
                                 applyFilters({ dan_level: value });
                             }}
-                            placeholder="Semua Tingkat DAN"
-                            ariaLabel="Filter tingkat DAN"
-                            className="w-full sm:w-36 xl:w-40"
-                            options={[
-                                { value: '1', label: 'I-DAN' },
-                                { value: '2', label: 'II-DAN' },
-                                { value: '3', label: 'III-DAN' },
-                                { value: '4', label: 'IV-DAN' },
-                                { value: '5', label: 'V-DAN' },
-                                { value: '6', label: 'VI-DAN' },
-                            ]}
+                            placeholder="Semua Tingkatan"
+                            ariaLabel="Filter tingkatan KYU atau DAN"
+                            className="w-full sm:w-40 xl:w-44"
+                            options={ALL_RANK_FILTER_OPTIONS}
                         />
                         <FilterSelect
                             value={selectedTrack}

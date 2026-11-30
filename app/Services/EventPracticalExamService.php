@@ -327,14 +327,14 @@ class EventPracticalExamService
                 $originParts = array_unique(array_filter(array_map('trim', explode('/', (string) $rawOrigin))));
                 $origin = implode(' / ', array_slice($originParts, 0, 2));
 
-                // Tingkat formatting (e.g. "3 DAN")
+                // Tingkat formatting (e.g. "3 DAN" or "KYU 7")
                 $danLevel = $ep->participant?->dan_level
                     ?? $ep->registrationForm?->tingkatan_dan
                     ?? $ep->participant?->dan_roman
                     ?? '';
                 $tingkat = $danLevel ? ($danLevel.' DAN') : '-';
-                if (str_contains(strtoupper($danLevel), 'DAN')) {
-                    $tingkat = $danLevel;
+                if (str_contains(strtoupper((string) $danLevel), 'DAN') || str_contains(strtoupper((string) $danLevel), 'KYU')) {
+                    $tingkat = (string) $danLevel;
                 }
 
                 // Gender (L/P)

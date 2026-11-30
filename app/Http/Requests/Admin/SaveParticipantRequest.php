@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Participant;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -32,7 +34,14 @@ class SaveParticipantRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:50'],
             'origin' => ['required', 'string', 'max:255'],
             'dojo' => ['nullable', 'string', 'max:255'],
-            'dan_level' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'dan_level' => [
+                'nullable',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! Participant::isValidRankInput($value)) {
+                        $fail('Tingkatan harus berupa KYU 1–8 (atau KYU 8 Pemula) maupun I–VIII DAN.');
+                    }
+                },
+            ],
             'admin_notes' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'remove_photo' => ['nullable', 'boolean'],
@@ -42,9 +51,12 @@ class SaveParticipantRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $kenshiId = trim((string) $this->input('kenshi_id'));
+        $rawRank = $this->filled('dan_level') ? $this->input('dan_level') : $this->input('dan_rank');
+        $trimmedRank = is_scalar($rawRank) ? trim((string) $rawRank) : $rawRank;
 
         $this->merge([
             'kenshi_id' => $kenshiId === '' ? null : Str::upper($kenshiId),
+            'dan_level' => $trimmedRank === '' ? null : $trimmedRank,
         ]);
     }
 }

@@ -607,6 +607,7 @@ class EventLearningRoomService
                 'dan_rank' => $participant->dan_rank,
                 'dan_level' => $participant->dan_level,
                 'dan_roman' => $participant->dan_roman,
+                'rank_label' => $participant->rank_label,
                 'birth_place' => $participant->birth_place,
                 'birth_date' => $participant->birth_date?->format('Y-m-d'),
                 'gender' => $participant->gender,

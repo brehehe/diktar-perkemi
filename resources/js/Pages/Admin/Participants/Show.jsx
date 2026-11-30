@@ -5,6 +5,7 @@ import PageHeader from '../../../Components/admin/PageHeader';
 import Badge from '../../../Components/ui/Badge';
 import Tabs from '../../../Components/admin/Tabs';
 import { useIsProdas } from '../../../Utils/isProdas';
+import { formatRankLabel, isKyuRank } from '../../../Utils/kenshiRanks';
 
 const display = (value) => value === null || value === undefined || value === '' ? '—' : value;
 
@@ -56,7 +57,15 @@ export default function Show({ participant, enrolledEvents = [], matchingUser = 
                                 <div>
                                     <h2 id="participant-identity" className="font-display text-lg font-bold text-[#0E2747]">{participant.name}</h2>
                                     <div className="text-xs text-[#6B7C93] flex items-center gap-2 mt-0.5">
-                                        <span className="font-mono font-bold text-[#0B63CE] bg-[#EAF5FF] px-2 py-0.5 rounded">DAN {participant.dan_roman || participant.dan_level}</span>
+                                        <span
+                                            className={`font-mono font-bold px-2 py-0.5 rounded ${
+                                                isKyuRank(participant)
+                                                    ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
+                                                    : 'text-[#0B63CE] bg-[#EAF5FF]'
+                                            }`}
+                                        >
+                                            {formatRankLabel(participant)}
+                                        </span>
                                         <span>•</span>
                                         <span>{participant.kenshi_id || 'ID Kenshi -'}</span>
                                     </div>
@@ -69,7 +78,7 @@ export default function Show({ participant, enrolledEvents = [], matchingUser = 
                                 <Detail label="Telepon" value={participant.phone} />
                                 <Detail label="Asal" value={participant.origin} />
                                 <Detail label="Dojo" value={participant.dojo} />
-                                <Detail label="Tingkat Dan" value={participant.dan_roman || participant.dan_level} />
+                                <Detail label="Tingkatan" value={formatRankLabel(participant)} />
                                 <Detail label="Terdaftar" value={participant.created_at} />
                             </dl>
                         </section>

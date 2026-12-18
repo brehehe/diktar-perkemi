@@ -262,7 +262,8 @@ class ParticipantController extends Controller
                 $participantData['user_id'] = $user->id;
             }
 
-            $participant = Participant::create($participantData);
+            $participant = Participant::restoreOrCreate($participantData);
+            $participant->ensurePortalAccount();
 
             if ($request->hasFile('photo')) {
                 $path = ParticipantPhotoService::storePhoto($request->file('photo'), $participant->id);

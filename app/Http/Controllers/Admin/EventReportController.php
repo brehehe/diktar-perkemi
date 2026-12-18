@@ -14,9 +14,11 @@ use App\Models\User;
 use App\Services\EventFinanceAnalysisService;
 use App\Services\EventFinanceNarrativeService;
 use App\Services\EventReportExportService;
+use App\Services\ImageWebpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -448,7 +450,8 @@ class EventReportController extends Controller
         $data['event_id'] = $event->id;
 
         if ($request->hasFile('evidence')) {
-            $data['evidence_path'] = $request->file('evidence')->store("event-finances/{$event->id}", 'local');
+            $stored = $this->storeEventMediaFile($request->file('evidence'), "event-finances/{$event->id}");
+            $data['evidence_path'] = $stored['path'];
         }
 
         EventFinance::create($data);
@@ -482,7 +485,8 @@ class EventReportController extends Controller
         $data = $request->safe()->except('evidence');
         $data['created_by'] = $request->user()->id;
         if ($request->hasFile('evidence')) {
-            $data['evidence_path'] = $request->file('evidence')->store("event-finances/{$event->id}", 'local');
+            $stored = $this->storeEventMediaFile($request->file('evidence'), "event-finances/{$event->id}");
+            $data['evidence_path'] = $stored['path'];
         }
         $event->finances()->create($data);
 
@@ -495,7 +499,8 @@ class EventReportController extends Controller
         $data = $request->safe()->except('evidence');
         if ($request->hasFile('evidence')) {
             $oldPath = $finance->evidence_path;
-            $data['evidence_path'] = $request->file('evidence')->store("event-finances/{$event->id}", 'local');
+            $stored = $this->storeEventMediaFile($request->file('evidence'), "event-finances/{$event->id}");
+            $data['evidence_path'] = $stored['path'];
             if ($oldPath) {
                 Storage::disk('local')->delete($oldPath);
             }
@@ -531,8 +536,9 @@ class EventReportController extends Controller
         $data = $request->safe()->except('media');
         $data['created_by'] = $request->user()->id;
         if ($request->hasFile('media')) {
-            $data['file_path'] = $request->file('media')->store("event-documentation/{$event->id}", 'local');
-            $data['file_mime'] = $request->file('media')->getMimeType();
+            $stored = $this->storeEventMediaFile($request->file('media'), "event-documentation/{$event->id}");
+            $data['file_path'] = $stored['path'];
+            $data['file_mime'] = $stored['mime'];
         }
         $event->activityRecords()->create($data);
 
@@ -545,8 +551,9 @@ class EventReportController extends Controller
         $data = $request->safe()->except('media');
         if ($request->hasFile('media')) {
             $oldPath = $eventActivity->file_path;
-            $data['file_path'] = $request->file('media')->store("event-documentation/{$event->id}", 'local');
-            $data['file_mime'] = $request->file('media')->getMimeType();
+            $stored = $this->storeEventMediaFile($request->file('media'), "event-documentation/{$event->id}");
+            $data['file_path'] = $stored['path'];
+            $data['file_mime'] = $stored['mime'];
             if ($oldPath) {
                 Storage::disk('local')->delete($oldPath);
             }
@@ -669,5 +676,26 @@ class EventReportController extends Controller
                 'transaction_type' => $category->transaction_type,
                 'transactions_count' => $category->finances_count,
             ]);
+    }
+
+    /**
+     * Store uploaded evidence/documentation file, converting images to WebP automatically.
+     *
+     * @return array{path: string, mime: ?string}
+     */
+    private function storeEventMediaFile(UploadedFile $file, string $directory): array
+    {
+        $mime = (string) ($file->getMimeType() ?? '');
+        if (str_starts_with($mime, 'image/') && ! str_contains($mime, 'svg')) {
+            $path = ImageWebpService::storeUploadedAsWebp($file, $directory, 'local', null, 82, 1920);
+            $storedMime = str_ends_with(strtolower($path), '.webp') ? 'image/webp' : $mime;
+
+            return ['path' => $path, 'mime' => $storedMime];
+        }
+
+        return [
+            'path' => $file->store($directory, 'local'),
+            'mime' => $mime ?: null,
+        ];
     }
 }

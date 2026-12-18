@@ -20,7 +20,11 @@ class SaveEventSession
 
         return DB::transaction(function () use ($event, $validated, $session): EventSession {
             $sessionTypeCode = $this->sessionTypeCode($validated, $session);
-            abort_if($sessionTypeCode === 'KEHADIRAN_AWAL', 403);
+            if ($sessionTypeCode === 'KEHADIRAN_AWAL') {
+                throw ValidationException::withMessages([
+                    'event_session_type_id' => 'Jenis sesi Kehadiran Awal dikelola otomatis oleh sistem dan tidak dapat dibuat manual.',
+                ]);
+            }
             $this->validateBusinessRules($event, $validated, $sessionTypeCode, $session);
 
             $data = $this->sessionAttributes($event, $validated, $sessionTypeCode, $session);

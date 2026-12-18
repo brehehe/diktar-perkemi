@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UpdateMaterialRequest;
 use App\Models\ActivityLog;
 use App\Models\Material;
 use App\Models\MaterialFile;
+use App\Services\ImageWebpService;
 use App\Services\MaterialSourceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -114,9 +115,8 @@ class SaveMaterial
         }
 
         $file = $request->file('cover_file');
-        $filename = time().'_'.Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)).'.'.$file->getClientOriginalExtension();
-        $storagePath = 'covers/'.$filename;
-        Storage::disk('public')->putFileAs('covers', $file, $filename);
+        $filenameBase = time().'_'.Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+        $storagePath = ImageWebpService::storeUploadedAsWebp($file, 'covers', 'public', $filenameBase, 85, 1600);
         $savedCoverPath = $storagePath;
 
         return Storage::disk('public')->url($storagePath);

@@ -877,7 +877,7 @@ class EventController extends Controller
                 ->whereDoesntHave('participants')
                 ->first();
 
-            $participant = Participant::create([
+            $participant = Participant::restoreOrCreate([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'kenshi_id_number' => $validated['kenshi_id'] ?? null,
@@ -887,6 +887,7 @@ class EventController extends Controller
                 'dan_rank' => Participant::normalizeRank($validated['dan_level'] ?? null),
                 'user_id' => $matchingUser?->id,
             ]);
+            $participant->ensurePortalAccount();
 
             $event->eventParticipants()->create([
                 'participant_id' => $participant->id,

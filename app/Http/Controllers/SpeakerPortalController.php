@@ -359,7 +359,10 @@ class SpeakerPortalController extends Controller
             ])->values(),
             'allRooms' => EventRoom::orderBy('name')->pluck('name')->unique()->values(),
             'allTracks' => ParticipantTrack::orderBy('code')->get(['code', 'name'])->values(),
-            'allSessionTypes' => EventSessionType::orderBy('id')->get(['id', 'code', 'name']),
+            'allSessionTypes' => EventSessionType::query()
+                ->whereNotIn('code', ['KEHADIRAN_AWAL', 'KEHADIRAN_HARIAN'])
+                ->orderBy('id')
+                ->get(['id', 'code', 'name']),
             'availableEvents' => $mappedAvailableEvents,
             'availableDays' => $availableDays,
             'availableSpeakers' => $availableSpeakers,

@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Material;
 use App\Models\Setting;
+use App\Services\ImageWebpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -71,25 +73,25 @@ class ShowcaseController extends Controller
             'book_3_existing_image' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $uploadDir = public_path('images/hero');
-        if (! file_exists($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
-
         for ($i = 1; $i <= 3; $i++) {
             $fileKey = "book_{$i}_image_file";
             $existingKey = "book_{$i}_existing_image";
             $titleKey = "book_{$i}_title";
             $linkKey = "book_{$i}_link";
 
-            // 1. Process new uploaded file if present
+            // 1. Process new uploaded file if present (saved to storage/app/public/hero as WebP)
             if ($request->hasFile($fileKey)) {
                 $file = $request->file($fileKey);
-                $ext = $file->getClientOriginalExtension();
-                $filename = "hero_book_{$i}_".time().'_'.Str::random(6).'.'.$ext;
-                $file->move($uploadDir, $filename);
-                $imagePath = '/images/hero/'.$filename;
-                Setting::set("hero_book_{$i}_image", $imagePath, 'appearance');
+                $filenameBase = "hero_book_{$i}_".time().'_'.Str::random(6);
+                $storedPath = ImageWebpService::storeUploadedAsWebp($file, 'hero', 'public', $filenameBase, 85, 1600);
+
+                $oldSetting = (string) Setting::get("hero_book_{$i}_image", '');
+                if (str_starts_with($oldSetting, '/storage/hero/')) {
+                    $oldRelative = ltrim(substr($oldSetting, strlen('/storage/')), '/');
+                    Storage::disk('public')->delete($oldRelative);
+                }
+
+                Setting::set("hero_book_{$i}_image", '/storage/'.$storedPath, 'appearance');
             } elseif (! empty($validated[$existingKey])) {
                 // Keep or set existing image path
                 Setting::set("hero_book_{$i}_image", $validated[$existingKey], 'appearance');

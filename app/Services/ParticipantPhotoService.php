@@ -10,15 +10,11 @@ use Illuminate\Support\Facades\Storage;
 class ParticipantPhotoService
 {
     /**
-     * Store and auto-orient an uploaded participant photo.
+     * Store, auto-orient, and compress an uploaded participant photo to WebP.
      */
     public static function storePhoto(UploadedFile $file, int $participantId): string
     {
-        $path = $file->store("participants/{$participantId}", 'public');
-
-        self::normalizeRelativePath($path);
-
-        return $path;
+        return ImageWebpService::storeUploadedAsWebp($file, "participants/{$participantId}", 'public', null, 85, 1200);
     }
 
     /**

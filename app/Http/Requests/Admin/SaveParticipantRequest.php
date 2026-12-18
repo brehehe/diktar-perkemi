@@ -24,12 +24,12 @@ class SaveParticipantRequest extends FormRequest
         return [
             'event_id' => ['nullable', 'integer', 'exists:events,id'],
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('participants', 'email')->ignore($participant)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('participants', 'email')->ignore($participant)->whereNull('deleted_at')],
             'kenshi_id' => [
                 'nullable',
                 'string',
                 'max:50',
-                Rule::unique('participants', 'kenshi_id_number')->ignore($participant),
+                Rule::unique('participants', 'kenshi_id_number')->ignore($participant)->whereNull('deleted_at'),
             ],
             'phone' => ['nullable', 'string', 'max:50'],
             'origin' => ['required', 'string', 'max:255'],
@@ -45,6 +45,17 @@ class SaveParticipantRequest extends FormRequest
             'admin_notes' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
             'remove_photo' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'email.unique' => 'Email sudah terdaftar pada peserta lain.',
+            'kenshi_id.unique' => 'Nomor Induk Kenshi (NIK) sudah terdaftar pada peserta lain.',
         ];
     }
 

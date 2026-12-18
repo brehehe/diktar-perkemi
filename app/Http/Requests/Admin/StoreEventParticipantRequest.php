@@ -22,8 +22,8 @@ class StoreEventParticipantRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:participants,email'],
-            'kenshi_id' => ['nullable', 'string', 'max:50', Rule::unique('participants', 'kenshi_id_number')],
+            'email' => ['required', 'email', 'max:255', Rule::unique('participants', 'email')->whereNull('deleted_at')],
+            'kenshi_id' => ['nullable', 'string', 'max:50', Rule::unique('participants', 'kenshi_id_number')->whereNull('deleted_at')],
             'phone' => ['nullable', 'string', 'max:50'],
             'origin' => ['required', 'string', 'max:255'],
             'dojo' => ['nullable', 'string', 'max:255'],
@@ -38,6 +38,17 @@ class StoreEventParticipantRequest extends FormRequest
             'participant_track_id' => ['required', Rule::exists('participant_tracks', 'id')->where(fn ($query) => $query->whereNull('event_id')->orWhere('event_id', $event->id))],
             'rotation_group' => ['nullable', 'in:A1,A2'],
             'admin_status' => ['required', 'in:pending,verified'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'email.unique' => 'Email sudah terdaftar pada peserta lain.',
+            'kenshi_id.unique' => 'Nomor Induk Kenshi (NIK) sudah terdaftar pada peserta lain.',
         ];
     }
 

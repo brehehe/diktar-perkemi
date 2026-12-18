@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateEventCertificateSignatureSettingsRequest;
 use App\Models\Event;
+use App\Services\ImageWebpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -27,7 +28,14 @@ class EventCertificateSignatureSettingController extends Controller
                 Storage::disk('public')->delete($current['signature_path']);
             }
 
-            $current['signature_path'] = $request->file('signature_image')->store("event-signatures/{$event->id}", 'public');
+            $current['signature_path'] = ImageWebpService::storeUploadedAsWebp(
+                $request->file('signature_image'),
+                "event-signatures/{$event->id}",
+                'public',
+                null,
+                90,
+                1200,
+            );
         } elseif (! empty($validated['signature_data']) && str_starts_with($validated['signature_data'], 'data:image/')) {
             if (! empty($current['signature_path']) && Storage::disk('public')->exists($current['signature_path'])) {
                 Storage::disk('public')->delete($current['signature_path']);

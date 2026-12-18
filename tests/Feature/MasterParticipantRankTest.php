@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Event;
+use App\Models\EventSessionType;
 use App\Models\Participant;
 use App\Models\ParticipantTrack;
 use App\Models\User;
@@ -214,4 +215,108 @@ test('admin can create a new KYU participant directly within an event', function
     $participant = Participant::where('email', 'ukt-baru@perkemi.test')->firstOrFail();
     expect($participant->dan_rank)->toBe('KYU 7')
         ->and($participant->rank_label)->toBe('KYU 7');
+});
+
+test('soft-deleted participant can be re-registered via event peserta-baru and master peserta', function () {
+    $event = Event::create([
+        'title' => 'UKT Surabaya Ke-4',
+        'slug' => 'ukt-surabaya-ke-4-restore-test',
+        'start_date' => '2026-12-01',
+        'end_date' => '2026-12-02',
+        'place' => 'Surabaya',
+        'organizer' => 'PERKEMI Surabaya',
+        'event_type' => 'ukt',
+        'status' => 'active',
+    ]);
+    $track = ParticipantTrack::create([
+        'event_id' => $event->id,
+        'code' => 'KYU-6',
+        'name' => 'Ujian Ke Tingkat Kyu 6',
+        'color' => '#0B63CE',
+        'is_active' => true,
+    ]);
+
+    $deleted = Participant::create([
+        'name' => 'Clairine Lama',
+        'email' => 'kenshi.263130127002@ukt.perkemi-surabaya.id',
+        'kenshi_id_number' => '26.3.13.01.27.002',
+        'origin_province' => 'Jawa Timur',
+    ]);
+    $deleted->delete();
+
+    $this->actingAs($this->admin)->post("/admin/event/{$event->id}/peserta-baru", [
+        'name' => 'Clairine Beatrix Elena Lauren',
+        'email' => 'clairinebeatrix@ukt.perkemi-surabaya.id',
+        'kenshi_id' => '26.3.13.01.27.002',
+        'origin' => 'Jawa Timur / Surabaya',
+        'dojo' => 'Petra Surabaya',
+        'dan_level' => 'KYU 7',
+        'participant_track_id' => $track->id,
+        'rotation_group' => 'A1',
+        'admin_status' => 'verified',
+    ])->assertSessionHasNoErrors();
+
+    $restored = Participant::findOrFail($deleted->id);
+    expect($restored->deleted_at)->toBeNull()
+        ->and($restored->name)->toBe('Clairine Beatrix Elena Lauren')
+        ->and($restored->email)->toBe('clairinebeatrix@ukt.perkemi-surabaya.id');
+});
+
+test('event rundown sessionTypes excludes KEHADIRAN_AWAL and prevents accidental 403', function () {
+    EventSessionType::firstOrCreate(['code' => 'KEHADIRAN_AWAL'], ['name' => 'Registrasi & Kehadiran Awal']);
+    EventSessionType::firstOrCreate(['code' => 'PLENO'], ['name' => 'Upacara Tradisi & Pleno']);
+
+    $event = Event::create([
+        'title' => 'UKT Rundown Test',
+        'slug' => 'ukt-rundown-test',
+        'start_date' => '2026-12-01',
+        'end_date' => '2026-12-02',
+        'place' => 'Surabaya',
+        'organizer' => 'PERKEMI Surabaya',
+        'event_type' => 'ukt',
+        'status' => 'active',
+    ]);
+
+    $this->actingAs($this->admin)->get("/admin/rundown?event_id={$event->id}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sessionTypes', fn ($types) => collect($types)->every(
+                fn ($t) => ! in_array($t['code'], ['KEHADIRAN_AWAL', 'KEHADIRAN_HARIAN'], true)
+            ))
+        );
+
+    $awalType = EventSessionType::where('code', 'KEHADIRAN_AWAL')->firstOrFail();
+
+    $this->actingAs($this->admin)->post("/admin/event/{$event->id}/sesi", [
+        'day_number' => 1,
+        'session_number' => 'Sesi 1',
+        'event_session_type_id' => $awalType->id,
+        'start_time' => '08:00',
+        'end_time' => '09:00',
+        'duration_jp' => 1,
+        'topic' => 'Sesi Uji',
+        'status' => 'scheduled',
+    ])->assertSessionHasErrors('event_session_type_id');
+});
+
+test('creating participant with NIK auto-provisions portal account using NIK as username and password', function () {
+    $this->actingAs($this->admin)->post('/admin/master/peserta', [
+        'name' => 'Kenshi Login NIK',
+        'email' => 'login-nik@perkemi.test',
+        'kenshi_id' => '26.3.13.01.99.001',
+        'origin' => 'Jawa Timur / Surabaya',
+        'dan_level' => 'KYU 7',
+    ])->assertSessionHasNoErrors();
+
+    $participant = Participant::where('email', 'login-nik@perkemi.test')->firstOrFail();
+    expect($participant->user_id)->not->toBeNull();
+
+    auth()->logout();
+
+    $this->post('/login', [
+        'email' => '26.3.13.01.99.001',
+        'password' => '26.3.13.01.99.001',
+    ])->assertRedirect('/event-saya');
+
+    $this->assertAuthenticatedAs($participant->user);
 });

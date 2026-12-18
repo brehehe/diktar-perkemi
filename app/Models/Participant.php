@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -230,6 +231,70 @@ class Participant extends Model
     public function setAdminNotesAttribute(?string $value): void
     {
         $this->attributes['notes'] = $value;
+    }
+
+    /**
+     * Ensure a portal User account (role: Peserta) is linked for this participant when NIK and email exist.
+     */
+    public function ensurePortalAccount(): ?User
+    {
+        if ($this->user_id || empty($this->email) || empty($this->kenshi_id_number)) {
+            return $this->user;
+        }
+
+        $nik = trim((string) $this->kenshi_id_number);
+        $user = User::query()->where('email', $this->email)->first();
+
+        if (! $user) {
+            $user = User::create([
+                'name' => $this->name,
+                'email' => $this->email,
+                'password' => Hash::make($nik),
+                'role' => 'Peserta',
+                'email_verified_at' => now(),
+            ]);
+        } elseif ($user->role !== 'Peserta' || $user->participants()->exists()) {
+            return null;
+        }
+
+        $this->update(['user_id' => $user->id]);
+
+        return $user;
+    }
+
+    /**
+     * Restore a matching soft-deleted participant (by email or kenshi_id_number) or create a new one.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function restoreOrCreate(array $attributes): self
+    {
+        $email = $attributes['email'] ?? null;
+        $kenshiId = $attributes['kenshi_id_number'] ?? null;
+
+        $trashed = self::onlyTrashed()
+            ->where(function (Builder $query) use ($email, $kenshiId): void {
+                if ($email) {
+                    $query->where('email', $email);
+                }
+                if ($kenshiId) {
+                    if ($email) {
+                        $query->orWhere('kenshi_id_number', $kenshiId);
+                    } else {
+                        $query->where('kenshi_id_number', $kenshiId);
+                    }
+                }
+            })
+            ->first();
+
+        if ($trashed) {
+            $trashed->restore();
+            $trashed->update($attributes);
+
+            return $trashed->refresh();
+        }
+
+        return self::create($attributes);
     }
 
     /**

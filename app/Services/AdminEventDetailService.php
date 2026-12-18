@@ -442,7 +442,10 @@ class AdminEventDetailService
         $tracks = ParticipantTrack::where(function ($query) use ($event) {
             $query->whereNull('event_id')->orWhere('event_id', $event->id);
         })->orderBy('id')->get();
-        $sessionTypes = EventSessionType::orderBy('id')->get();
+        $sessionTypes = EventSessionType::query()
+            ->whereNotIn('code', ['KEHADIRAN_AWAL', 'KEHADIRAN_HARIAN'])
+            ->orderBy('id')
+            ->get();
         $legends = EventLegend::whereNull('event_id')->orWhere('event_id', $event->id)
             ->orderBy('category')->orderBy('acronym')->get();
         $publishedMaterials = Material::where('status', 'published')

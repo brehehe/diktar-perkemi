@@ -238,19 +238,21 @@ export default function RundownSessionsTable() {
                                                         <QrCode className="w-4 h-4" />
                                                     </a>
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleToggleHidden(s)}
-                                                    className={`p-1.5 rounded transition-colors ${
-                                                        s.is_hidden
-                                                            ? 'text-amber-700 bg-amber-100/80 hover:bg-amber-200 border border-amber-300'
-                                                            : 'text-[#6B7C93] hover:text-[#0B63CE] hover:bg-slate-100'
-                                                    }`}
-                                                    title={s.is_hidden ? 'Sesi disembunyikan dari peserta (Klik untuk menampilkan)' : 'Sesi tampil ke peserta (Klik untuk menyembunyikan)'}
-                                                    aria-label={s.is_hidden ? `Tampilkan sesi ${s.topic}` : `Sembunyikan sesi ${s.topic}`}
-                                                >
-                                                    {s.is_hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                                </button>
+                                                {s.session_type_code !== 'KEHADIRAN_AWAL' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleToggleHidden(s)}
+                                                        className={`p-1.5 rounded transition-colors ${
+                                                            s.is_hidden
+                                                                ? 'text-amber-700 bg-amber-100/80 hover:bg-amber-200 border border-amber-300'
+                                                                : 'text-[#6B7C93] hover:text-[#0B63CE] hover:bg-slate-100'
+                                                        }`}
+                                                        title={s.is_hidden ? 'Sesi disembunyikan dari peserta (Klik untuk menampilkan)' : 'Sesi tampil ke peserta (Klik untuk menyembunyikan)'}
+                                                        aria-label={s.is_hidden ? `Tampilkan sesi ${s.topic}` : `Sembunyikan sesi ${s.topic}`}
+                                                    >
+                                                        {s.is_hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => openRescheduleModal(s)}
@@ -260,24 +262,28 @@ export default function RundownSessionsTable() {
                                                 >
                                                     <Clock className="w-4 h-4" />
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openEditSessionModal(s)}
-                                                    className="p-1.5 text-[#6B7C93] hover:text-[#0B63CE] hover:bg-slate-100 rounded transition-colors"
-                                                    title="Edit Detail Sesi Lengkap"
-                                                    aria-label={`Edit sesi ${s.topic}`}
-                                                >
-                                                    <Edit3 className="w-4 h-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleDeleteSession(s)}
-                                                    className="p-1.5 text-[#6B7C93] hover:text-[#DD4D7C] hover:bg-rose-50 rounded transition-colors"
-                                                    title="Hapus Sesi"
-                                                    aria-label={`Hapus sesi ${s.topic}`}
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
+                                                {s.session_type_code !== 'KEHADIRAN_AWAL' && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openEditSessionModal(s)}
+                                                            className="p-1.5 text-[#6B7C93] hover:text-[#0B63CE] hover:bg-slate-100 rounded transition-colors"
+                                                            title="Edit Detail Sesi Lengkap"
+                                                            aria-label={`Edit sesi ${s.topic}`}
+                                                        >
+                                                            <Edit3 className="w-4 h-4" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteSession(s)}
+                                                            className="p-1.5 text-[#6B7C93] hover:text-[#DD4D7C] hover:bg-rose-50 rounded transition-colors"
+                                                            title="Hapus Sesi"
+                                                            aria-label={`Hapus sesi ${s.topic}`}
+                                                        >
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

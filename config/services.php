@@ -40,4 +40,8 @@ return [
         'finance_model' => env('SUMOPOD_FINANCE_MODEL', 'deepseek-v4-flash'),
     ],
 
+    'edojo' => [
+        'token' => env('EDOJO_INTEGRATION_TOKEN'),
+    ],
+
 ];
